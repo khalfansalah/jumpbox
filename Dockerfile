@@ -3,6 +3,7 @@ MAINTAINER khalfan <khalfanawan2013@gmail.com>
 
 # disable package prompt interaction
 ENV DEBIAN_FRONTEND noninteractive
+ENV POWERSHELL_TELEMETRY_OPTOUT=1
 
 ARG helm2_version=v2.14.0
 ARG helm3_version=v3.2.1
@@ -48,6 +49,15 @@ RUN apt-get update && apt-get install -y azure-cli
 RUN mkdir -p ~/Downloads && wget -q https://packages.microsoft.com/config/ubuntu/$(lsb_release -sr)/packages-microsoft-prod.deb  && \
     dpkg -i packages-microsoft-prod.deb                                                                             && \
     apt-get update && apt-get install -y powershell
+
+# Installing Azure PowerShell modules (required by Azure DevOps AzurePowerShell@v5 task)
+# The task imports Az.Accounts during initialization; self-hosted agents/images must provide it.
+RUN pwsh -NoLogo -NoProfile -NonInteractive -Command "\
+    Set-PSRepository -Name PSGallery -InstallationPolicy Trusted; \
+    Install-Module -Name Az.Accounts -Scope AllUsers -Force -AllowClobber; \
+    Install-Module -Name Az -Scope AllUsers -Force -AllowClobber; \
+    Get-Module -ListAvailable Az.Accounts | Select-Object -First 1 Name,Version,ModuleBase | Format-List | Out-String | Write-Host \
+"
 
 # Installing kubectl
 RUN mkdir -p ~/Downloads && curl -LO https://storage.googleapis.com/kubernetes-release/release/$kubectl_version/bin/linux/amd64/kubectl && \
